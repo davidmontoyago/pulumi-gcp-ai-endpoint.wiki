@@ -1,0 +1,907 @@
+
+<!DOCTYPE html>
+<html>
+	<head>
+		<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+		<title>gcp: Go Coverage Report</title>
+		<style>
+			body {
+				background: black;
+				color: rgb(80, 80, 80);
+			}
+			body, pre, #legend span {
+				font-family: Menlo, monospace;
+				font-weight: bold;
+			}
+			#topbar {
+				background: black;
+				position: fixed;
+				top: 0; left: 0; right: 0;
+				height: 42px;
+				border-bottom: 1px solid rgb(80, 80, 80);
+			}
+			#content {
+				margin-top: 50px;
+			}
+			#nav, #legend {
+				float: left;
+				margin-left: 10px;
+			}
+			#legend {
+				margin-top: 12px;
+			}
+			#nav {
+				margin-top: 10px;
+			}
+			#legend span {
+				margin: 0 5px;
+			}
+			.cov0 { color: rgb(192, 0, 0) }
+.cov1 { color: rgb(128, 128, 128) }
+.cov2 { color: rgb(116, 140, 131) }
+.cov3 { color: rgb(104, 152, 134) }
+.cov4 { color: rgb(92, 164, 137) }
+.cov5 { color: rgb(80, 176, 140) }
+.cov6 { color: rgb(68, 188, 143) }
+.cov7 { color: rgb(56, 200, 146) }
+.cov8 { color: rgb(44, 212, 149) }
+.cov9 { color: rgb(32, 224, 152) }
+.cov10 { color: rgb(20, 236, 155) }
+
+		</style>
+	</head>
+	<body>
+		<div id="topbar">
+			<div id="nav">
+				<select id="files">
+				
+				<option value="file0">github.com/davidmontoyago/pulumi-gcp-ai-endpoint/pkg/vertex/gcp/aiendpoint.go (80.3%)</option>
+				
+				<option value="file1">github.com/davidmontoyago/pulumi-gcp-ai-endpoint/pkg/vertex/gcp/config/env.go (100.0%)</option>
+				
+				<option value="file2">github.com/davidmontoyago/pulumi-gcp-ai-endpoint/pkg/vertex/gcp/endpoint.go (71.4%)</option>
+				
+				<option value="file3">github.com/davidmontoyago/pulumi-gcp-ai-endpoint/pkg/vertex/gcp/modelbucket.go (85.1%)</option>
+				
+				<option value="file4">github.com/davidmontoyago/pulumi-gcp-ai-endpoint/pkg/vertex/gcp/modeldeploy.go (85.7%)</option>
+				
+				<option value="file5">github.com/davidmontoyago/pulumi-gcp-ai-endpoint/pkg/vertex/gcp/modeliam.go (60.9%)</option>
+				
+				<option value="file6">github.com/davidmontoyago/pulumi-gcp-ai-endpoint/pkg/vertex/gcp/pulumi.go (100.0%)</option>
+				
+				</select>
+			</div>
+			<div id="legend">
+				<span>not tracked</span>
+			
+				<span class="cov0">no coverage</span>
+				<span class="cov1">low coverage</span>
+				<span class="cov2">*</span>
+				<span class="cov3">*</span>
+				<span class="cov4">*</span>
+				<span class="cov5">*</span>
+				<span class="cov6">*</span>
+				<span class="cov7">*</span>
+				<span class="cov8">*</span>
+				<span class="cov9">*</span>
+				<span class="cov10">high coverage</span>
+			
+			</div>
+		</div>
+		<div id="content">
+		
+		<pre class="file" id="file0" style="display: none">// Package gcp provides Google Cloud Platform infrastructure components for Vertex AI Endpoints.
+package gcp
+
+import (
+        "fmt"
+
+        namer "github.com/davidmontoyago/commodity-namer"
+        vertexmodeldeployment "github.com/davidmontoyago/pulumi-gcp-vertex-model-deployment/sdk/go/pulumi-gcp-vertex-model-deployment/resources"
+        "github.com/pulumi/pulumi-gcp/sdk/v8/go/gcp/artifactregistry"
+        "github.com/pulumi/pulumi-gcp/sdk/v8/go/gcp/projects"
+        "github.com/pulumi/pulumi-gcp/sdk/v8/go/gcp/serviceaccount"
+        "github.com/pulumi/pulumi-gcp/sdk/v8/go/gcp/storage"
+        "github.com/pulumi/pulumi-gcp/sdk/v8/go/gcp/vertex"
+        "github.com/pulumi/pulumi/sdk/v3/go/pulumi"
+)
+
+// AIEndpoint represents an GCP Vertex AI Endpoint running on the internet.
+type AIEndpoint struct {
+        pulumi.ResourceState
+        namer.Namer
+
+        Project       string
+        Region        string
+        ModelImageURL pulumi.StringOutput
+
+        ModelDir                          string
+        ModelPredictionInputSchemaPath    string
+        ModelPredictionOutputSchemaPath   string
+        ModelPredictionBehaviorSchemaPath string
+        ModelBucketBasePath               string
+        ModelDisplayName                  pulumi.StringOutput
+        ModelCommandArgs                  pulumi.StringArrayOutput
+        EnvVars                           pulumi.StringMapOutput
+
+        MachineType             pulumi.StringOutput
+        AcceleratorType         pulumi.StringOutput
+        AcceleratorCount        pulumi.IntOutput
+        MinReplicaCount         pulumi.IntOutput
+        MaxReplicaCount         pulumi.IntOutput
+        EndpointDisplayName     pulumi.StringOutput
+        ContainerPort           pulumi.IntOutput
+        HealthRoute             pulumi.StringOutput
+        PredictRoute            pulumi.StringOutput
+        EnableAccessLogging     pulumi.BoolOutput
+        DisableContainerLogging pulumi.BoolOutput
+        EnableSpotVMs           pulumi.BoolOutput
+
+        DeletionProtection pulumi.BoolOutput
+        Labels             map[string]string
+
+        name string
+
+        // Core resources
+        modelServiceAccount    *serviceaccount.Account
+        endpoint               *vertex.AiEndpoint
+        artifactsBucket        *storage.Bucket
+        modelDeployment        *vertexmodeldeployment.VertexModelDeployment
+        uploadedModelArtifacts pulumi.StringArrayOutput
+
+        // IAM bindings for the model service account
+        iamMembers        []*projects.IAMMember
+        bucketIAMMembers  []*storage.BucketIAMMember
+        registryIAMAccess *artifactregistry.RepositoryIamMember
+}
+
+// NewAIEndpoint creates a new AIEndpoint instance with the provided configuration.
+func NewAIEndpoint(ctx *pulumi.Context, name string, args *AIEndpointArgs, opts ...pulumi.ResourceOption) (*AIEndpoint, error) <span class="cov7" title="4">{
+        if args.Project == "" </span><span class="cov1" title="1">{
+                return nil, fmt.Errorf("project is required")
+        }</span>
+        <span class="cov5" title="3">if args.Region == "" </span><span class="cov1" title="1">{
+                return nil, fmt.Errorf("region is required")
+        }</span>
+
+        <span class="cov4" title="2">if args.ModelBucketBasePath == "" </span><span class="cov4" title="2">{
+                args.ModelBucketBasePath = "model"
+        }</span>
+
+        <span class="cov4" title="2">aiEndpoint := &amp;AIEndpoint{
+                Namer:   namer.New(name, namer.WithReplace()),
+                Project: args.Project,
+                Region:  args.Region,
+                // Default to the latest TensorFlow 2.15 CPU prediction container
+                ModelImageURL: setDefaultString(args.ModelImageURL, "us-docker.pkg.dev/vertex-ai/prediction/tf2-cpu.2-15:latest"),
+
+                ModelDir:                          args.ModelDir,
+                ModelPredictionInputSchemaPath:    args.ModelPredictionInputSchemaPath,
+                ModelPredictionOutputSchemaPath:   args.ModelPredictionOutputSchemaPath,
+                ModelPredictionBehaviorSchemaPath: args.ModelPredictionBehaviorSchemaPath,
+                ModelBucketBasePath:               args.ModelBucketBasePath,
+                ModelDisplayName:                  setDefaultString(args.ModelDisplayName, name+"-model"),
+                ModelCommandArgs:                  setDefaultStringArray(args.ModelCommandArgs, []string{}),
+                EnvVars:                           toPulumiStringMap(args.EnvVars).ToStringMapOutput(),
+
+                MachineType:             setDefaultString(args.MachineType, "n1-highmem-4"),
+                AcceleratorType:         setDefaultString(args.AcceleratorType, "ACCELERATOR_TYPE_UNSPECIFIED"),
+                AcceleratorCount:        setDefaultInt(args.AcceleratorCount, 1),
+                EndpointDisplayName:     setDefaultString(args.EndpointDisplayName, name),
+                ContainerPort:           setDefaultInt(args.ContainerPort, 8080),
+                HealthRoute:             setDefaultString(args.HealthRoute, "/health"),
+                PredictRoute:            setDefaultString(args.PredictRoute, "/predict"),
+                MinReplicaCount:         setDefaultInt(args.MinReplicaCount, 1),
+                MaxReplicaCount:         setDefaultInt(args.MaxReplicaCount, 3),
+                EnableAccessLogging:     setDefaultBool(args.EnableAccessLogging, false),
+                DisableContainerLogging: setDefaultBool(args.DisableContainerLogging, false),
+                EnableSpotVMs:           setDefaultBool(args.EnableSpotVMs, false),
+
+                DeletionProtection: setDefaultBool(args.DeletionProtection, false),
+                Labels:             args.Labels,
+
+                name: name,
+        }
+
+        err := ctx.RegisterComponentResource("pulumi-vertex-endpoint:gcp:AIEndpoint", name, aiEndpoint, opts...)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("failed to register component resource: %w", err)
+        }</span>
+
+        // Deploy the infrastructure
+        <span class="cov4" title="2">err = aiEndpoint.deploy(ctx, args)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("failed to deploy AI endpoint: %w", err)
+        }</span>
+
+        <span class="cov4" title="2">outputs := pulumi.Map{
+                "vertex_ai_endpoint_model_service_account_email":          aiEndpoint.modelServiceAccount.Email,
+                "vertex_ai_endpoint_id":                                   aiEndpoint.endpoint.ID(),
+                "vertex_ai_endpoint_name":                                 aiEndpoint.endpoint.Name,
+                "vertex_ai_endpoint_model_image_url":                      aiEndpoint.modelDeployment.ModelImageUrl,
+                "vertex_ai_endpoint_model_deployment_id":                  aiEndpoint.modelDeployment.ID(),
+                "vertex_ai_endpoint_model_artifacts_bucket_uri":           aiEndpoint.modelDeployment.ModelArtifactsBucketUri,
+                "vertex_ai_endpoint_deployed_model_id":                    aiEndpoint.modelDeployment.DeployedModelId,
+                "vertex_ai_endpoint_model_prediction_input_schema_uri":    aiEndpoint.modelDeployment.ModelPredictionInputSchemaUri,
+                "vertex_ai_endpoint_model_prediction_output_schema_uri":   aiEndpoint.modelDeployment.ModelPredictionOutputSchemaUri,
+                "vertex_ai_endpoint_model_prediction_behavior_schema_uri": aiEndpoint.modelDeployment.ModelPredictionBehaviorSchemaUri,
+        }
+        if aiEndpoint.artifactsBucket != nil </span><span class="cov4" title="2">{
+                outputs["vertex_ai_endpoint_artifacts_bucket_name"] = aiEndpoint.artifactsBucket.Name
+                outputs["vertex_ai_endpoint_uploaded_model_files"] = aiEndpoint.uploadedModelArtifacts
+        }</span>
+
+        <span class="cov4" title="2">err = ctx.RegisterResourceOutputs(aiEndpoint, outputs)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("failed to register resource outputs: %w", err)
+        }</span>
+
+        <span class="cov4" title="2">return aiEndpoint, nil</span>
+}
+
+// deploy provisions all the resources for the Vertex AI Endpoint.
+func (v *AIEndpoint) deploy(ctx *pulumi.Context, args *AIEndpointArgs) error <span class="cov4" title="2">{
+        // Create service account for the model deployment
+        modelServiceAccount, err := v.createModelServiceAccount(ctx)
+        if err != nil </span><span class="cov0" title="0">{
+                return fmt.Errorf("failed to create model service account: %w", err)
+        }</span>
+        <span class="cov4" title="2">v.modelServiceAccount = modelServiceAccount
+
+        // Grant necessary IAM roles to the model service account
+        iamMembers, err := v.grantModelIAMRoles(ctx, modelServiceAccount.Email)
+        if err != nil </span><span class="cov0" title="0">{
+                return fmt.Errorf("failed to grant model IAM roles: %w", err)
+        }</span>
+        <span class="cov4" title="2">v.iamMembers = iamMembers
+
+        if args.EnablePrivateRegistryAccess </span><span class="cov0" title="0">{
+                registryIAMAccess, err := v.grantRegistryIAMAccess(ctx, modelServiceAccount.Email)
+                if err != nil </span><span class="cov0" title="0">{
+                        return fmt.Errorf("failed to grant registry IAM access: %w", err)
+                }</span>
+                <span class="cov0" title="0">v.registryIAMAccess = registryIAMAccess</span>
+        }
+
+        // the endpoint named will be attached to the model deployment
+        <span class="cov4" title="2">endpoint, err := v.createEndpoint(ctx)
+        if err != nil </span><span class="cov0" title="0">{
+                return fmt.Errorf("failed to create endpoint: %w", err)
+        }</span>
+        <span class="cov4" title="2">v.endpoint = endpoint
+
+        modelArtifactsRequired := args.ModelDir != ""
+        var modelArtifactsURI pulumi.StringOutput
+        var uploadedObjects []pulumi.Resource
+        if modelArtifactsRequired </span><span class="cov4" title="2">{
+                // Upload model artifacts (including schemas) to bucket
+                modelArtifactsURI, uploadedObjects, err = v.uploadModelToBucket(ctx, args.ModelDir, args.ModelBucketBasePath, args.Labels)
+                if err != nil </span><span class="cov0" title="0">{
+                        return fmt.Errorf("failed to upload model to bucket: %w", err)
+                }</span>
+
+                // Collect uploaded object names for tracking
+                <span class="cov4" title="2">uploadedObjectNames := pulumi.StringArray{}
+                for _, resource := range uploadedObjects </span><span class="cov10" title="8">{
+                        if bucketObject, ok := resource.(*storage.BucketObject); ok </span><span class="cov10" title="8">{
+                                uploadedObjectNames = append(uploadedObjectNames, bucketObject.Name.ApplyT(func(name string) string </span><span class="cov10" title="8">{
+                                        return name
+                                }</span>).(pulumi.StringOutput))
+                        }
+                }
+                <span class="cov4" title="2">v.uploadedModelArtifacts = uploadedObjectNames.ToStringArrayOutput()
+
+                // allow the model service account to access the model bucket
+                bucketIamMembers, err := v.grantModelBucketIAMAccess(ctx, modelServiceAccount.Email)
+                if err != nil </span><span class="cov0" title="0">{
+                        return fmt.Errorf("failed to grant model bucket IAM access: %w", err)
+                }</span>
+                <span class="cov4" title="2">v.bucketIAMMembers = bucketIamMembers</span>
+        }
+
+        // Deploy the model using https://github.com/davidmontoyago/pulumi-gcp-vertex-model-deployment
+        <span class="cov4" title="2">modelDeployment, err := v.deployModel(ctx, endpoint.Name, modelServiceAccount.Email,
+                modelArtifactsRequired, modelArtifactsURI, uploadedObjects)
+        if err != nil </span><span class="cov0" title="0">{
+                return fmt.Errorf("failed to deploy model /o\\: %w", err)
+        }</span>
+        <span class="cov4" title="2">v.modelDeployment = modelDeployment
+
+        return nil</span>
+}
+
+// Getter methods for accessing internal resources
+
+// GetModelServiceAccount returns the model service account resource.
+func (v *AIEndpoint) GetModelServiceAccount() *serviceaccount.Account <span class="cov1" title="1">{
+        return v.modelServiceAccount
+}</span>
+
+// GetModel returns the Vertex AI Model resource.
+// Note: In this initial version, models are not yet implemented.
+func (v *AIEndpoint) GetModel() interface{} <span class="cov1" title="1">{
+        return nil
+}</span>
+
+// GetModelDeployment returns the Vertex AI Model Deployment resource.
+func (v *AIEndpoint) GetModelDeployment() *vertexmodeldeployment.VertexModelDeployment <span class="cov1" title="1">{
+        return v.modelDeployment
+}</span>
+
+// GetEndpoint returns the Vertex AI Endpoint resource.
+func (v *AIEndpoint) GetEndpoint() *vertex.AiEndpoint <span class="cov1" title="1">{
+        return v.endpoint
+}</span>
+
+// GetIAMMembers returns the IAM member resources.
+func (v *AIEndpoint) GetIAMMembers() []*projects.IAMMember <span class="cov1" title="1">{
+        return v.iamMembers
+}</span>
+
+// GetUploadedModelArtifacts returns the array of uploaded model artifact names.
+func (v *AIEndpoint) GetUploadedModelArtifacts() pulumi.StringArrayOutput <span class="cov4" title="2">{
+        return v.uploadedModelArtifacts
+}</span>
+</pre>
+		
+		<pre class="file" id="file1" style="display: none">// Package config provides an environment config helper
+package config
+
+import (
+        "fmt"
+        "log"
+
+        "github.com/kelseyhightower/envconfig"
+        "github.com/pulumi/pulumi/sdk/v3/go/pulumi"
+
+        "github.com/davidmontoyago/pulumi-gcp-ai-endpoint/pkg/vertex/gcp"
+)
+
+// Config allows setting the vertex endpoint configuration via environment variables
+type Config struct {
+        GCPProject    string `envconfig:"GCP_PROJECT" required:"true"`
+        GCPRegion     string `envconfig:"GCP_REGION" required:"true"`
+        ModelImageURL string `envconfig:"MODEL_IMAGE_URL" default:"us-docker.pkg.dev/vertex-ai/prediction/tf2-cpu.2-15:latest"`
+
+        ModelDir                          string `envconfig:"MODEL_DIR" default:""`
+        ModelPredictionInputSchemaPath    string `envconfig:"MODEL_PREDICTION_INPUT_SCHEMA_PATH" default:""`
+        ModelPredictionOutputSchemaPath   string `envconfig:"MODEL_PREDICTION_OUTPUT_SCHEMA_PATH" default:""`
+        ModelPredictionBehaviorSchemaPath string `envconfig:"MODEL_PREDICTION_BEHAVIOR_SCHEMA_PATH" default:""`
+        ModelBucketBasePath               string `envconfig:"MODEL_BUCKET_BASE_PATH" default:"model"`
+        ModelDisplayName                  string `envconfig:"MODEL_DISPLAY_NAME" default:""`
+
+        MachineType             string `envconfig:"MACHINE_TYPE" default:"n1-standard-2"`
+        AcceleratorType         string `envconfig:"ACCELERATOR_TYPE" default:"ACCELERATOR_TYPE_UNSPECIFIED"`
+        AcceleratorCount        int    `envconfig:"ACCELERATOR_COUNT" default:"1"`
+        DeletionProtection      bool   `envconfig:"DELETION_PROTECTION" default:"false"`
+        EndpointDisplayName     string `envconfig:"ENDPOINT_DISPLAY_NAME" default:""`
+        ContainerPort           int    `envconfig:"CONTAINER_PORT" default:"8080"`
+        HealthRoute             string `envconfig:"HEALTH_ROUTE" default:"/health"`
+        PredictRoute            string `envconfig:"PREDICT_ROUTE" default:"/predict"`
+        MinReplicaCount         int    `envconfig:"MIN_REPLICA_COUNT" default:"1"`
+        MaxReplicaCount         int    `envconfig:"MAX_REPLICA_COUNT" default:"3"`
+        EnableAccessLogging     bool   `envconfig:"ENABLE_ACCESS_LOGGING" default:"false"`
+        DisableContainerLogging bool   `envconfig:"DISABLE_CONTAINER_LOGGING" default:"false"`
+        EnableSpotVMs           bool   `envconfig:"ENABLE_SPOT_VMS" default:"false"`
+
+        EnablePrivateRegistryAccess bool `envconfig:"ENABLE_PRIVATE_REGISTRY_ACCESS" default:"false"`
+}
+
+// LoadConfig loads configuration from environment variables
+// All required environment variables must be set or will cause an error
+func LoadConfig() (*Config, error) <span class="cov10" title="4">{
+        var config Config
+
+        err := envconfig.Process("", &amp;config)
+        if err != nil </span><span class="cov5" title="2">{
+                return nil, fmt.Errorf("failed to load configuration from environment variables: %w", err)
+        }</span>
+
+        <span class="cov5" title="2">log.Printf("Configuration loaded successfully:")
+        log.Printf("  GCP Project: %s", config.GCPProject)
+        log.Printf("  GCP Region: %s", config.GCPRegion)
+        log.Printf("  Model Dir: %s", config.ModelDir)
+        log.Printf("  Model Prediction Input Schema Path: %s", config.ModelPredictionInputSchemaPath)
+        log.Printf("  Model Prediction Output Schema Path: %s", config.ModelPredictionOutputSchemaPath)
+        log.Printf("  Model Prediction Behavior Schema Path: %s", config.ModelPredictionBehaviorSchemaPath)
+        log.Printf("  Model Bucket Base Path: %s", config.ModelBucketBasePath)
+        log.Printf("  Model Image URL: %s", config.ModelImageURL)
+        log.Printf("  Machine Type: %s", config.MachineType)
+        log.Printf("  Accelerator Type: %s", config.AcceleratorType)
+        log.Printf("  Accelerator Count: %d", config.AcceleratorCount)
+        log.Printf("  Deletion Protection: %t", config.DeletionProtection)
+        log.Printf("  Endpoint Display Name: %s", config.EndpointDisplayName)
+        log.Printf("  Model Display Name: %s", config.ModelDisplayName)
+        log.Printf("  Container Port: %d", config.ContainerPort)
+        log.Printf("  Health Route: %s", config.HealthRoute)
+        log.Printf("  Predict Route: %s", config.PredictRoute)
+        log.Printf("  Min Replica Count: %d", config.MinReplicaCount)
+        log.Printf("  Max Replica Count: %d", config.MaxReplicaCount)
+        log.Printf("  Enable Access Logging: %t", config.EnableAccessLogging)
+        log.Printf("  Disable Container Logging: %t", config.DisableContainerLogging)
+        log.Printf("  Enable Spot VMs: %t", config.EnableSpotVMs)
+        log.Printf("  Enable Private Registry Access: %t", config.EnablePrivateRegistryAccess)
+
+        return &amp;config, nil</span>
+}
+
+// ToAIEndpointArgs converts the config to AIEndpointArgs for use with the Pulumi component
+func (c *Config) ToAIEndpointArgs() *gcp.AIEndpointArgs <span class="cov1" title="1">{
+        args := &amp;gcp.AIEndpointArgs{
+                Project:                         c.GCPProject,
+                Region:                          c.GCPRegion,
+                ModelDir:                        c.ModelDir,
+                ModelPredictionInputSchemaPath:  c.ModelPredictionInputSchemaPath,
+                ModelPredictionOutputSchemaPath: c.ModelPredictionOutputSchemaPath,
+                ModelBucketBasePath:             c.ModelBucketBasePath,
+                ModelImageURL:                   pulumi.String(c.ModelImageURL),
+                MachineType:                     pulumi.String(c.MachineType),
+                AcceleratorType:                 pulumi.String(c.AcceleratorType),
+                AcceleratorCount:                pulumi.Int(c.AcceleratorCount),
+                DeletionProtection:              pulumi.Bool(c.DeletionProtection),
+                ContainerPort:                   pulumi.Int(c.ContainerPort),
+                HealthRoute:                     pulumi.String(c.HealthRoute),
+                PredictRoute:                    pulumi.String(c.PredictRoute),
+                MinReplicaCount:                 pulumi.Int(c.MinReplicaCount),
+                MaxReplicaCount:                 pulumi.Int(c.MaxReplicaCount),
+                EnablePrivateRegistryAccess:     c.EnablePrivateRegistryAccess,
+                EnableAccessLogging:             pulumi.Bool(c.EnableAccessLogging),
+                DisableContainerLogging:         pulumi.Bool(c.DisableContainerLogging),
+                EnableSpotVMs:                   pulumi.Bool(c.EnableSpotVMs),
+        }
+
+        // Set optional fields only if provided
+        if c.EndpointDisplayName != "" </span><span class="cov1" title="1">{
+                args.EndpointDisplayName = pulumi.String(c.EndpointDisplayName)
+        }</span>
+        <span class="cov1" title="1">if c.ModelDisplayName != "" </span><span class="cov1" title="1">{
+                args.ModelDisplayName = pulumi.String(c.ModelDisplayName)
+        }</span>
+        <span class="cov1" title="1">if c.ModelPredictionBehaviorSchemaPath != "" </span><span class="cov1" title="1">{
+                args.ModelPredictionBehaviorSchemaPath = c.ModelPredictionBehaviorSchemaPath
+        }</span>
+
+        <span class="cov1" title="1">return args</span>
+}
+</pre>
+		
+		<pre class="file" id="file2" style="display: none">package gcp
+
+import (
+        "fmt"
+
+        "github.com/pulumi/pulumi-gcp/sdk/v8/go/gcp/projects"
+        "github.com/pulumi/pulumi-gcp/sdk/v8/go/gcp/vertex"
+        "github.com/pulumi/pulumi/sdk/v3/go/pulumi"
+)
+
+// createEndpoint creates a Vertex AI Endpoint.
+func (v *AIEndpoint) createEndpoint(ctx *pulumi.Context) (*vertex.AiEndpoint, error) <span class="cov10" title="2">{
+        aiService, err := projects.NewService(ctx, v.NewResourceName("aiplatform", "service", 63), &amp;projects.ServiceArgs{
+                Project: pulumi.String(v.Project),
+                Service: pulumi.String("aiplatform.googleapis.com"),
+        },
+                pulumi.RetainOnDelete(true),
+                pulumi.Parent(v),
+        )
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("failed to enable AI platform service: %w", err)
+        }</span>
+
+        <span class="cov10" title="2">endpoint, err := vertex.NewAiEndpoint(ctx, v.NewResourceName("ai", "endpoint", 63), &amp;vertex.AiEndpointArgs{
+                Project:     pulumi.String(v.Project),
+                Region:      pulumi.String(v.Region),
+                Location:    pulumi.String(v.Region),
+                DisplayName: v.EndpointDisplayName,
+                Description: pulumi.String("Vertex AI endpoint for real-time predictions"),
+                Labels:      toPulumiStringMap(v.Labels),
+        },
+                pulumi.Parent(v),
+                pulumi.DependsOn([]pulumi.Resource{aiService}),
+        )
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("failed to create endpoint: %w", err)
+        }</span>
+
+        <span class="cov10" title="2">return endpoint, nil</span>
+}
+</pre>
+		
+		<pre class="file" id="file3" style="display: none">package gcp
+
+import (
+        "fmt"
+        "mime"
+        "os"
+        "path/filepath"
+        "strings"
+
+        "github.com/pulumi/pulumi-gcp/sdk/v8/go/gcp/storage"
+        "github.com/pulumi/pulumi/sdk/v3/go/pulumi"
+)
+
+// uploadModelToBucket creates a bucket for model artifacts and uploads the model directory.
+// It returns the GCS URI of the uploaded model artifacts and the uploaded objects for dependency tracking.
+func (v *AIEndpoint) uploadModelToBucket(ctx *pulumi.Context, modelDir string, modelBucketBasePath string, labels map[string]string) (pulumi.StringOutput, []pulumi.Resource, error) <span class="cov3" title="2">{
+        // Create the bucket for model artifacts
+        bucketName := v.NewResourceName("model", "bucket", 63)
+
+        // Merge default labels with provided labels
+        bucketLabels := pulumi.StringMap{
+                "purpose": pulumi.String("model-storage"),
+        }
+
+        // Add user-provided labels
+        for key, value := range labels </span><span class="cov3" title="2">{
+                bucketLabels[key] = pulumi.String(value)
+        }</span>
+
+        <span class="cov3" title="2">artifactsBucket, err := storage.NewBucket(ctx, bucketName, &amp;storage.BucketArgs{
+                Name:         pulumi.String(bucketName),
+                Location:     pulumi.String(v.Region),
+                Project:      pulumi.String(v.Project),
+                ForceDestroy: pulumi.Bool(true), // Model data is part of the pipeline, safe to implode.
+                // Enable Uniform Bucket Level Access (UBLA) for enhanced security
+                // This is required for SBOMs and prevents ACL-based access control
+                UniformBucketLevelAccess: pulumi.Bool(true),
+                Versioning: &amp;storage.BucketVersioningArgs{
+                        Enabled: pulumi.Bool(true), // Enable versioning for audit trail
+                },
+                Labels: bucketLabels,
+        }, pulumi.Parent(v))
+        if err != nil </span><span class="cov0" title="0">{
+                return pulumi.StringOutput{}, nil, fmt.Errorf("failed to create artifacts bucket: %w", err)
+        }</span>
+        <span class="cov3" title="2">v.artifactsBucket = artifactsBucket
+
+        // No luck with https://github.com/pulumi/pulumi-synced-folder /o\
+
+        // Upload the model artifacts
+        uploadedObjects, err := v.uploadDirectoryToModelBucket(ctx, modelDir, modelBucketBasePath)
+        if err != nil </span><span class="cov0" title="0">{
+                return pulumi.StringOutput{}, nil, fmt.Errorf("failed to upload model artifacts: %w", err)
+        }</span>
+
+        <span class="cov3" title="2">modelArtifactsURI := pulumi.Sprintf("gs://%s/%s", artifactsBucket.Name, modelBucketBasePath)
+
+        return modelArtifactsURI, uploadedObjects, nil</span>
+}
+
+// uploadDirectoryToModelBucket traverses a directory and uploads all files to a GCS bucket.
+func (v *AIEndpoint) uploadDirectoryToModelBucket(ctx *pulumi.Context, localDir, baseObjectPath string) ([]pulumi.Resource, error) <span class="cov3" title="2">{
+        var bucketObjects []*storage.BucketObject
+
+        err := filepath.Walk(localDir, func(filePath string, info os.FileInfo, err error) error </span><span class="cov10" title="12">{
+                if err != nil </span><span class="cov0" title="0">{
+                        return fmt.Errorf("error walking path %s: %w", filePath, err)
+                }</span>
+
+                // Skip directories
+                <span class="cov10" title="12">if info.IsDir() </span><span class="cov6" title="4">{
+                        return nil
+                }</span>
+
+                // Skip hidden files and system files
+                <span class="cov8" title="8">if strings.HasPrefix(info.Name(), ".") </span><span class="cov0" title="0">{
+                        return nil
+                }</span>
+
+                // Calculate relative path from the base directory to preserve directory structure
+                <span class="cov8" title="8">relPath, err := filepath.Rel(localDir, filePath)
+                if err != nil </span><span class="cov0" title="0">{
+                        return fmt.Errorf("error calculating relative path: %w", err)
+                }</span>
+
+                // Convert to GCS object key (this preserves the original filename and path structure)
+                <span class="cov8" title="8">gcsObjectName := strings.ReplaceAll(relPath, string(filepath.Separator), "/")
+
+                // Detect content type
+                contentType := detectContentType(filePath)
+
+                // Create a unique resource name by replacing path separators with hyphens
+                resourceName := fmt.Sprintf("file-%s", strings.ReplaceAll(gcsObjectName, "/", "-"))
+                resourceName = strings.ReplaceAll(resourceName, ".", "-")
+
+                // Prepend the base object path if provided
+                if baseObjectPath != "" </span><span class="cov8" title="8">{
+                        gcsObjectName = filepath.Join(baseObjectPath, gcsObjectName)
+                        gcsObjectName = strings.ReplaceAll(gcsObjectName, string(filepath.Separator), "/")
+                }</span>
+
+                // Create BucketObject resource
+                <span class="cov8" title="8">bucketObject, err := storage.NewBucketObject(ctx, resourceName, &amp;storage.BucketObjectArgs{
+                        Name:        pulumi.String(gcsObjectName),
+                        Bucket:      v.artifactsBucket.Name,
+                        Source:      pulumi.NewFileAsset(filePath),
+                        ContentType: pulumi.String(contentType),
+                }, pulumi.Parent(v))
+                if err != nil </span><span class="cov0" title="0">{
+                        return fmt.Errorf("error creating bucket object for %s: %w", filePath, err)
+                }</span>
+
+                <span class="cov8" title="8">bucketObjects = append(bucketObjects, bucketObject)
+
+                return nil</span>
+        })
+
+        <span class="cov3" title="2">if err != nil </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("error uploading directory %s: %w", localDir, err)
+        }</span>
+
+        <span class="cov3" title="2">uploadedResources := make([]pulumi.Resource, len(bucketObjects))
+        for i, bucketObject := range bucketObjects </span><span class="cov8" title="8">{
+                uploadedResources[i] = bucketObject
+        }</span>
+
+        <span class="cov3" title="2">return uploadedResources, nil</span>
+}
+
+// detectContentType determines the MIME type of a file based on its extension
+func detectContentType(filePath string) string <span class="cov8" title="8">{
+        ext := filepath.Ext(filePath)
+        contentType := mime.TypeByExtension(ext)
+
+        if contentType == "" </span><span class="cov6" title="4">{
+                // Default to binary if type cannot be determined
+                contentType = "application/octet-stream"
+        }</span>
+
+        <span class="cov8" title="8">return contentType</span>
+}
+</pre>
+		
+		<pre class="file" id="file4" style="display: none">package gcp
+
+import (
+        "fmt"
+
+        vertexmodeldeployment "github.com/davidmontoyago/pulumi-gcp-vertex-model-deployment/sdk/go/pulumi-gcp-vertex-model-deployment/resources"
+        "github.com/pulumi/pulumi/sdk/v3/go/pulumi"
+)
+
+// deployModel deploys the model to the Vertex AI Endpoint.
+func (v *AIEndpoint) deployModel(ctx *pulumi.Context, endpointName pulumi.StringOutput,
+        serviceAccountEmail pulumi.StringOutput,
+        modelArtifactsRequired bool,
+        modelArtifactsURI pulumi.StringOutput,
+        uploadedObjects []pulumi.Resource) (*vertexmodeldeployment.VertexModelDeployment, error) <span class="cov10" title="2">{
+
+        modelDeploymentArgs := &amp;vertexmodeldeployment.VertexModelDeploymentArgs{
+                ProjectId:     pulumi.String(v.Project),
+                Region:        pulumi.String(v.Region),
+                ModelImageUrl: v.ModelImageURL,
+                Args:          v.ModelCommandArgs,
+                Env:           v.EnvVars,
+                Port:          v.ContainerPort,
+                EndpointModelDeployment: &amp;vertexmodeldeployment.EndpointModelDeploymentArgsArgs{
+                        EndpointId:              endpointName,
+                        MachineType:             v.MachineType,
+                        AcceleratorType:         v.AcceleratorType,
+                        AcceleratorCount:        v.AcceleratorCount,
+                        MinReplicas:             v.MinReplicaCount,
+                        MaxReplicas:             v.MaxReplicaCount,
+                        EnableAccessLogging:     v.EnableAccessLogging,
+                        DisableContainerLogging: v.DisableContainerLogging,
+                        EnableSpotVMs:           v.EnableSpotVMs,
+                },
+                ServiceAccount: serviceAccountEmail,
+        }
+
+        // Include dependencies on both the bucket permissions and uploaded model artifacts if any
+        dependencies := []pulumi.Resource{v.modelServiceAccount}
+        for _, bucketIAMMember := range v.bucketIAMMembers </span><span class="cov10" title="2">{
+                dependencies = append(dependencies, bucketIAMMember)
+        }</span>
+
+        <span class="cov10" title="2">if modelArtifactsRequired </span><span class="cov10" title="2">{
+                modelDeploymentArgs.ModelArtifactsBucketUri = modelArtifactsURI
+                if v.ModelPredictionInputSchemaPath != "" </span><span class="cov10" title="2">{
+                        modelDeploymentArgs.ModelPredictionInputSchemaUri = pulumi.Sprintf("%s/%s", modelArtifactsURI, v.ModelPredictionInputSchemaPath)
+                }</span>
+                <span class="cov10" title="2">if v.ModelPredictionOutputSchemaPath != "" </span><span class="cov10" title="2">{
+                        modelDeploymentArgs.ModelPredictionOutputSchemaUri = pulumi.Sprintf("%s/%s", modelArtifactsURI, v.ModelPredictionOutputSchemaPath)
+                }</span>
+                <span class="cov10" title="2">if v.ModelPredictionBehaviorSchemaPath != "" </span><span class="cov0" title="0">{
+                        modelDeploymentArgs.ModelPredictionBehaviorSchemaUri = pulumi.Sprintf("%s/%s", modelArtifactsURI, v.ModelPredictionBehaviorSchemaPath)
+                }</span>
+
+                <span class="cov10" title="2">dependencies = append(dependencies, v.artifactsBucket)
+                if len(uploadedObjects) &gt; 0 </span><span class="cov10" title="2">{
+                        dependencies = append(dependencies, uploadedObjects...)
+                }</span>
+        }
+
+        <span class="cov10" title="2">if v.registryIAMAccess != nil </span><span class="cov0" title="0">{
+                dependencies = append(dependencies, v.registryIAMAccess)
+        }</span>
+
+        <span class="cov10" title="2">modelDeployment, err := vertexmodeldeployment.NewVertexModelDeployment(ctx,
+                v.NewResourceName("vertex-model-deployment", "", 63),
+                modelDeploymentArgs,
+                pulumi.Parent(v),
+                pulumi.DependsOn(dependencies),
+        )
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("failed to create model deployment for endpoint: %w", err)
+        }</span>
+
+        <span class="cov10" title="2">return modelDeployment, nil</span>
+}
+</pre>
+		
+		<pre class="file" id="file5" style="display: none">package gcp
+
+import (
+        "fmt"
+        "strings"
+
+        "github.com/pulumi/pulumi-gcp/sdk/v8/go/gcp/artifactregistry"
+        "github.com/pulumi/pulumi-gcp/sdk/v8/go/gcp/projects"
+        "github.com/pulumi/pulumi-gcp/sdk/v8/go/gcp/serviceaccount"
+        "github.com/pulumi/pulumi-gcp/sdk/v8/go/gcp/storage"
+        "github.com/pulumi/pulumi/sdk/v3/go/pulumi"
+)
+
+// createModelServiceAccount creates a service account for Vertex AI operations.
+func (v *AIEndpoint) createModelServiceAccount(ctx *pulumi.Context) (*serviceaccount.Account, error) <span class="cov4" title="2">{
+        accountID := v.NewResourceName("model-sa", "service-account", 30)
+
+        return serviceaccount.NewAccount(ctx, v.NewResourceName("model-sa", "service-account", 63), &amp;serviceaccount.AccountArgs{
+                Project:     pulumi.String(v.Project),
+                AccountId:   pulumi.String(accountID),
+                DisplayName: pulumi.Sprintf("%s Vertex AI Service Account", v.EndpointDisplayName),
+                Description: pulumi.String("Service account for deployed model operations"),
+        }, pulumi.Parent(v))
+}</span>
+
+// grantModelIAMRoles grants necessary IAM roles to the model service account.
+func (v *AIEndpoint) grantModelIAMRoles(ctx *pulumi.Context, serviceAccountEmail pulumi.StringOutput) ([]*projects.IAMMember, error) <span class="cov4" title="2">{
+        // IAM roles specific to what the deployed model needs to operate
+        roles := []string{
+                "roles/storage.bucketViewer",    // List and get buckets
+                "roles/logging.logWriter",       // For writing logs during prediction
+                "roles/monitoring.metricWriter", // For writing custom metrics
+                "roles/aiplatform.user",         // For accessing Vertex AI resources
+        }
+
+        iamMembers := make([]*projects.IAMMember, len(roles))
+        for roleIndex, role := range roles </span><span class="cov10" title="8">{
+                bindingName := v.NewResourceName(fmt.Sprintf("model-sa-iam-%s", role), "", 63)
+                member, err := projects.NewIAMMember(ctx, bindingName, &amp;projects.IAMMemberArgs{
+                        Project: pulumi.String(v.Project),
+                        Role:    pulumi.String(role),
+                        Member:  pulumi.Sprintf("serviceAccount:%s", serviceAccountEmail),
+                }, pulumi.Parent(v))
+                if err != nil </span><span class="cov0" title="0">{
+                        return nil, fmt.Errorf("failed to create IAM member for role %s: %w", role, err)
+                }</span>
+                <span class="cov10" title="8">iamMembers[roleIndex] = member</span>
+        }
+
+        <span class="cov4" title="2">return iamMembers, nil</span>
+}
+
+// grantRegistryIAMAccess grants the SA access to the registry source of the model server docker image.
+func (v *AIEndpoint) grantRegistryIAMAccess(ctx *pulumi.Context, serviceAccountEmail pulumi.StringOutput) (*artifactregistry.RepositoryIamMember, error) <span class="cov0" title="0">{
+        modelImageRepoName := v.ModelImageURL.ApplyT(func(url string) string </span><span class="cov0" title="0">{
+                return strings.Split(url, "/")[2]
+        }</span>).(pulumi.StringOutput)
+
+        <span class="cov0" title="0">bindingName := v.NewResourceName("model-registry-access", "iam-member", 63)
+        repoMember, err := artifactregistry.NewRepositoryIamMember(ctx, bindingName, &amp;artifactregistry.RepositoryIamMemberArgs{
+                Repository: modelImageRepoName,
+                Location:   pulumi.String(v.Region),
+                Project:    pulumi.String(v.Project),
+                Role:       pulumi.String("roles/artifactregistry.reader"),
+                Member:     pulumi.Sprintf("serviceAccount:%s", serviceAccountEmail),
+        }, pulumi.Parent(v))
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("failed to grant registry IAM access: %w", err)
+        }</span>
+
+        <span class="cov0" title="0">return repoMember, nil</span>
+}
+
+func (v *AIEndpoint) grantModelBucketIAMAccess(ctx *pulumi.Context, serviceAccountEmail pulumi.StringOutput) ([]*storage.BucketIAMMember, error) <span class="cov4" title="2">{
+        bindingName := v.NewResourceName("model-bucket-access", "iam-member", 63)
+        bucketMember, err := storage.NewBucketIAMMember(ctx, bindingName, &amp;storage.BucketIAMMemberArgs{
+                Bucket: v.artifactsBucket.Name,
+                Role:   pulumi.String("roles/storage.objectViewer"),
+                Member: pulumi.Sprintf("serviceAccount:%s", serviceAccountEmail),
+        }, pulumi.Parent(v))
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("failed to grant model bucket IAM access: %w", err)
+        }</span>
+
+        <span class="cov4" title="2">return []*storage.BucketIAMMember{bucketMember}, nil</span>
+}
+</pre>
+		
+		<pre class="file" id="file6" style="display: none">package gcp
+
+import (
+        "github.com/pulumi/pulumi/sdk/v3/go/pulumi"
+)
+
+// Helper functions for setting default values
+func setDefaultString(input pulumi.StringInput, defaultValue string) pulumi.StringOutput <span class="cov10" title="14">{
+        if input == nil </span><span class="cov7" title="6">{
+                return pulumi.String(defaultValue).ToStringOutput()
+        }</span>
+
+        <span class="cov8" title="8">return input.ToStringOutput()</span>
+}
+
+func setDefaultInt(input pulumi.IntInput, defaultValue int) pulumi.IntOutput <span class="cov8" title="8">{
+        if input == nil </span><span class="cov6" title="5">{
+                return pulumi.Int(defaultValue).ToIntOutput()
+        }</span>
+
+        <span class="cov4" title="3">return input.ToIntOutput()</span>
+}
+
+func setDefaultStringArray(input []string, defaultValue []string) pulumi.StringArrayOutput <span class="cov3" title="2">{
+        if input == nil </span><span class="cov1" title="1">{
+                input = defaultValue
+        }</span>
+        <span class="cov3" title="2">result := make(pulumi.StringArray, 0, len(input))
+        for _, v := range input </span><span class="cov3" title="2">{
+                result = append(result, pulumi.String(v))
+        }</span>
+
+        <span class="cov3" title="2">return result.ToStringArrayOutput()</span>
+}
+
+func setDefaultBool(input pulumi.BoolInput, defaultValue bool) pulumi.BoolOutput <span class="cov8" title="8">{
+        if input == nil </span><span class="cov5" title="4">{
+                return pulumi.Bool(defaultValue).ToBoolOutput()
+        }</span>
+
+        <span class="cov5" title="4">return input.ToBoolOutput()</span>
+}
+
+// toPulumiStringMap converts a Go map[string]string to pulumi.StringMap.
+func toPulumiStringMap(input map[string]string) pulumi.StringMap <span class="cov5" title="4">{
+        if input == nil </span><span class="cov3" title="2">{
+                return pulumi.StringMap{}
+        }</span>
+
+        <span class="cov3" title="2">result := make(pulumi.StringMap)
+        for k, v := range input </span><span class="cov5" title="4">{
+                result[k] = pulumi.String(v)
+        }</span>
+
+        <span class="cov3" title="2">return result</span>
+}
+</pre>
+		
+		</div>
+	</body>
+	<script>
+	(function() {
+		var files = document.getElementById('files');
+		var visible;
+		files.addEventListener('change', onChange, false);
+		function select(part) {
+			if (visible)
+				visible.style.display = 'none';
+			visible = document.getElementById(part);
+			if (!visible)
+				return;
+			files.value = part;
+			visible.style.display = 'block';
+			location.hash = part;
+		}
+		function onChange() {
+			select(files.value);
+			window.scrollTo(0, 0);
+		}
+		if (location.hash != "") {
+			select(location.hash.substr(1));
+		}
+		if (!visible) {
+			select("file0");
+		}
+	})();
+	</script>
+</html>
